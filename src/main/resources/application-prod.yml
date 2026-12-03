@@ -1,0 +1,21 @@
+springdoc:
+  api-docs:
+    path: /api-spec
+  swagger-ui:
+    path: /api-docs-ui
+
+spring:
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    url: jdbc:postgresql://localhost:5432/bootcamp
+    username: postgres
+    password: postgres
+
+  application:
+    name: http-request-demo
+
+  jpa:
+    properties:
+      hibernate:
+        format_sql: false
+    show-sql: false
