@@ -3,11 +3,13 @@ package com.engineeringdigest.http_request_demo.model;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
+
+import java.io.Serializable;
 import java.util.List;
 @Data
 @Entity
 @Table(name = "tags")
-public class Tag {
+public class Tag  {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

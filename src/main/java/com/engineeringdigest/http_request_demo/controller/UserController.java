@@ -38,13 +38,13 @@ public class UserController {
 
     @GetMapping
     @Operation(summary = "Get all users", description = "Returns a list of all users in the system")
-    public List<User> getUsers() {
+    public List<UserResponse> getUsers() {
         return userService.getAllUsers();
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Get user by ID", description = "Returns a single user for the given ID. Throws 404 if not found.")
-    public ResponseEntity<User> getUser(@PathVariable(name = "id") int userId) {
+    public ResponseEntity<UserResponse> getUser(@PathVariable(name = "id") int userId) {
         return ResponseEntity.ok()
                 .header("something", "good")
                 .body(userService.getUserById(userId));
@@ -63,8 +63,14 @@ public class UserController {
     }
 
     @PatchMapping
-    @Operation(summary = "Partially update a user", description = "Updates only the provided fields for the given user ID")
-    public User updateUser(@RequestParam int id, @RequestBody @Valid UserPatchRequest userRequest) {
+    @Operation(
+            summary = "Partially update a user",
+            description = "Updates only the provided fields for the given user ID"
+    )
+    public UserResponse updateUser(
+            @RequestParam int id,
+            @RequestBody @Valid UserPatchRequest userRequest) {
+
         return userService.updateUser(id, userRequest);
     }
 

@@ -10,9 +10,18 @@ import com.engineeringdigest.http_request_demo.repository.UserRepository;
 import com.engineeringdigest.http_request_demo.security.AccessControl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
 import java.util.List;
 
 @Service
@@ -28,15 +37,22 @@ public class UserService {
 
     private final AccessControl accessControl;
 
-    public List<User> getAllUsers() {
+    private final KafkaTemplate<String, String> kafkaTemplate;
+
+    @Cacheable(value = "users", key = "'all'")
+    public List<UserResponse> getAllUsers() {
+
         accessControl.allowOnlyAdmin();
         log.info("Fetching all users");
         List<User> users = userRepository.findAll();
+
         log.info("Total users found: {}", users.size());
-        return users;
+        return users.stream().map(userMapper::toUserResponse).toList();
     }
 
-    public User getUserById(int userId){
+    @Cacheable(value = "user", key = "#userId")
+    public UserResponse getUserById(int userId){
+
         accessControl.allowSameUserOrAdmin(userId);
         User user = userRepository.findById(userId).orElse(null);
         if (user == null) {
@@ -45,7 +61,7 @@ public class UserService {
                     "User with id " + userId + " not found");
         }
         log.info("User found: {}", user.getName());
-        return user;
+        return userMapper.toUserResponse(user);
     }
 
     public UserResponse createUser(UserRequest userRequest) {
@@ -55,6 +71,19 @@ public class UserService {
         user.setRole("USER");
         UserResponse response = userMapper.toUserResponse(userRepository.save(user));
         log.info("User created successfully with id: {}", response.getId());
+        String key = String.valueOf(response.getId());
+        String event = "USER CREATED | id: " + response.getId() + " | Name: " + response.getName();
+        kafkaTemplate.send("user-events", key, event)
+                .whenComplete((result, ex) -> {
+                    if(ex == null) {
+                        log.info("Event published to partition {} at offset {}",
+                                result.getRecordMetadata().partition(),
+                                result.getRecordMetadata().offset()
+                                );
+                    }else{
+                        log.error("Failed to publish event for user id {}", response.getId(), ex);
+                    }
+                });
         return response;
     }
 
@@ -66,7 +95,8 @@ public class UserService {
         return userRepository.save(user);
     }
 
-    public User updateUser(int id, UserPatchRequest userRequest) {
+    @CachePut(value = "user", key = "#userId")
+    public UserResponse updateUser(int id, UserPatchRequest userRequest) {
         accessControl.allowSameUserOrAdmin(id);
         log.info("Updating user with id: {}", id);
         User existingUser = userRepository.findById(id)
@@ -78,7 +108,7 @@ public class UserService {
         if (newUser.getName() != null && !newUser.getName().isBlank()) {
             existingUser.setName(newUser.getName());
         }
-        return userRepository.save(existingUser);
+        return userMapper.toUserResponse(userRepository.save(existingUser));
     }
 
     public void deleteUser(int id) {
