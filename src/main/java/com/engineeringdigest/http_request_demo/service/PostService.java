@@ -1,9 +1,12 @@
 package com.engineeringdigest.http_request_demo.service;
 
+import com.engineeringdigest.http_request_demo.document.PostDocument;
 import com.engineeringdigest.http_request_demo.exception.ResourceNotFoundException;
 import com.engineeringdigest.http_request_demo.model.Post;
+import com.engineeringdigest.http_request_demo.model.Tag;
 import com.engineeringdigest.http_request_demo.model.User;
 import com.engineeringdigest.http_request_demo.repository.PostRepository;
+import com.engineeringdigest.http_request_demo.repository.PostSearchRepository;
 import com.engineeringdigest.http_request_demo.repository.UserRepository;
 import com.engineeringdigest.http_request_demo.security.AccessControl;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +24,8 @@ public class PostService {
     private final UserRepository userRepository;
     private final AccessControl accessControl;
 
+    private final PostSearchRepository postSearchRepository;
+
     public Post createPost(int userId, String title, String content) {
         accessControl.allowSameUserOrAdmin(userId);
         log.info("Creating post for userId: {}", userId);
@@ -30,7 +35,25 @@ public class PostService {
         post.setTitle(title);
         post.setContent(content);
         post.setUser(user);
-        return postRepository.save(post);
+        Post saved = postRepository.save(post);
+        PostDocument postDocument = PostDocument.builder().id(String.valueOf(post.getId()))
+                .title(saved.getTitle())
+                .content(saved.getContent())
+                .authorName(saved.getUser() !=null ? saved.getUser().getName(): null)
+                .tags(saved.getTags() !=null ?saved.getTags().stream().map(Tag::getName).toList() : null)
+                .createdAt(saved.getCreatedAt())
+                .build();
+        postSearchRepository.save(postDocument);
+        log.info("Post indexed in Elasticsearch with id: {}", postDocument.getId());
+        return saved;
+    }
+
+    public List<PostDocument> searchPosts(String query){
+        return postSearchRepository.findByTitleOrContent(query, query);
+    }
+
+    public List<PostDocument> searchByTag(String query) {
+        return postSearchRepository.findByTag(query);
     }
 
     public List<Post> getPostsByUser(int userId) {

@@ -5,6 +5,11 @@ springdoc:
     path: /api-docs-ui
 
 spring:
+  elasticsearch:
+    uris:
+      - http://localhost:9200
+    connection-timeout: 5s
+    socket-timeout: 30s
   datasource:
     driver-class-name: org.postgresql.Driver
     username: postgres
