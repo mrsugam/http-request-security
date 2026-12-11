@@ -9,5 +9,10 @@ steps{
 sh 'mvn clean package -DskipTests'
 }
 }
+stage('Archive'){
+steps{
+archiveArtifacts artifact: 'target/*.jar'
+}
+}
 }
 }
