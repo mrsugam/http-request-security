@@ -13,6 +13,10 @@ pipeline {
         DEPLOY_PATH = '/home/ec2-user'
     }
 
+    triggers {
+       pollSCM('H/2 * * * *')
+    }
+
     stages {
         stage('Build & Test') {
             steps {
